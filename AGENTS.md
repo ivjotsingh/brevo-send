@@ -184,8 +184,8 @@ the marketing rules.
 | Item | Value verified on 2026-12-26 |
 | --- | --- |
 | Repository path | `/Users/mansi/Desktop/brevo-send` |
-| Remote `origin` | `https://github.com/ivjotsingh/brevo-send.git` |
-| Equivalent SSH URL | `git@github.com:ivjotsingh/brevo-send.git` |
+| Remote `origin` | `git@github.com:ivjotsingh/brevo-send.git` (SSH) |
+| HTTPS URL | `https://github.com/ivjotsingh/brevo-send.git` |
 | Default / only remote branch | `main` |
 | Private SSH key | `/Users/mansi/.ssh/id_ed25519` |
 | Public SSH key | `/Users/mansi/.ssh/id_ed25519.pub` |
@@ -203,8 +203,9 @@ git ls-remote --symref origin HEAD
 # ref: refs/heads/main HEAD
 ```
 
-The remote currently uses HTTPS. If HTTPS authentication is unavailable, use
-the verified SSH endpoint, either per command or by changing the remote:
+The remote is configured to use the verified SSH endpoint. The HTTPS URL has
+no stored credentials in this environment, so non-interactive pushes over
+HTTPS failed. If the remote is ever changed back to HTTPS, restore SSH with:
 
 ```bash
 git remote set-url origin git@github.com:ivjotsingh/brevo-send.git
@@ -218,19 +219,16 @@ record the verified details here.
 
 ### Commit checklist
 
-Git has **no `user.name` or `user.email` configured** in global or repository
-config. Git currently falls back to an OS-derived identity, which may be the
-wrong committer. Do not rely on that fallback or invent an agent identity.
-Confirm the human committer and set an identity repo-locally, for example:
+This working copy has a repo-local identity configured for the consistent
+author in the repository history and GitHub owner: `Ivjot Singh
+<ivjotofficial@gmail.com>`. Do not change it without permission, and do not
+modify global Git config. A fresh clone will not carry this repo-local config:
+confirm the human committer and set an identity locally, for example:
 
 ```bash
 git config user.name "Name"
 git config user.email "email@example.com"
 ```
-
-The existing initial commit is authored by `Ivjot Singh
-<ivjotofficial@gmail.com>`; do not use that identity without permission. Do
-not modify global Git config.
 
 Before committing:
 
