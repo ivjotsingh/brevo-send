@@ -1,0 +1,11 @@
+.env
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+.venv/
+.DS_Store
+
+# Local contact data and generated reports may contain PII.
+data/
+reports/
