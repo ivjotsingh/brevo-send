@@ -170,7 +170,7 @@ Each run picks a random block of `status=pending` + `consentStatus=Active`
 contacts, atomically sets them `in_batch` with a `batchId` and `experimentId`,
 creates a dedicated Brevo Marketing list + campaign from the approved personal
 Variant A template (`email-mocks/ab-variants/variant-a-personal-reply.html`,
-2,607 bytes; subject “Quick question, …”), sends with `sendNow`, then marks the contacts `sent` with
+2,494 bytes; subject “Quick question, …”), sends with `sendNow`, then marks the contacts `sent` with
 `campaignId` + `sentAt`. A deterministic `marketing_email_batches/{experiment}_{date}_{HHMM}`
 record is created before the Brevo call; a rerun of that experiment/date/slot
 exits without sending. Pre-send failures revert contacts to `pending`; an
