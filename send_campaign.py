@@ -135,7 +135,7 @@ def load_settings() -> tuple[str, str, str, str]:
     load_env_file(BASE_DIR / ".env")
     api_key = os.environ.get("BREVO_API_KEY", "").strip()
     sender_email = os.environ.get("BREVO_SENDER_EMAIL", "").strip()
-    sender_name = os.environ.get("BREVO_SENDER_NAME", "").strip() or "Mansi Chadha"
+    sender_name = os.environ.get("BREVO_SENDER_NAME", "").strip() or "Mansi"
     return api_key, sender_email, sender_name, os.environ.get("BREVO_LIST_ID", "").strip()
 
 

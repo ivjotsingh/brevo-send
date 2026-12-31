@@ -496,7 +496,7 @@ def create_and_send_campaign(api_key: str, list_id: int, batch_id: str, count: i
         raise RuntimeError(f"Template {variant.template_path} is missing required Brevo tokens")
     payload = build_campaign_payload(
         template_html=template_html,
-        sender_name=os.environ.get("BREVO_SENDER_NAME", "").strip() or "Mansi Chadha",
+        sender_name=os.environ.get("BREVO_SENDER_NAME", "").strip() or "Mansi",
         sender_email=os.environ.get("BREVO_SENDER_EMAIL", "").strip(),
         list_id=list_id,
         subject=variant.subject,
@@ -592,7 +592,7 @@ def preflight_checks(token: str, docs, batch_id: str, date_str: str, slot: int, 
               f"variant {variant.id.upper()} · {variant.template_path.name}")
         payload = build_campaign_payload(
             template_html=html_text,
-            sender_name=os.environ.get("BREVO_SENDER_NAME", "").strip() or "Mansi Chadha",
+            sender_name=os.environ.get("BREVO_SENDER_NAME", "").strip() or "Mansi",
             sender_email=os.environ.get("BREVO_SENDER_EMAIL", "").strip(),
             list_id=0,
             subject=variant.subject,

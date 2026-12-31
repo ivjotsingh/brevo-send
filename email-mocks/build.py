@@ -2059,7 +2059,7 @@ def build_ab_variant_a() -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quick question</title>
 </head>
-<body style="margin:0;padding:0;color:#222222;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;">
+<body style="margin:0;padding:0;color:#222222;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;">
   <div style="max-width:560px;padding:18px 16px 24px;">
     <p style="margin:0 0 16px 0;">Hi {NOTE_GREETING},</p>
 
