@@ -13,7 +13,7 @@ triggers are currently disabled for live sending** — see [Safety gates](#safet
 |---|---|
 | Cloud Run job | `marketing-worker` |
 | Artifact Registry repo | `marketing-worker` (`asia-south1-docker.pkg.dev/nutrialiment-marketing/marketing-worker`) |
-| Current image | `marketing-worker:v20261231-arial` |
+| Current image | `marketing-worker:v20261231-wa-cta` |
 | Runtime service account | `marketing-worker-runtime@nutrialiment-marketing.iam.gserviceaccount.com` |
 | Firestore service account | `marketing-worker-firestore@nutrialiment-marketing.iam.gserviceaccount.com` |
 | Scheduler service account | `marketing-worker-scheduler@nutrialiment-marketing.iam.gserviceaccount.com` |
@@ -233,6 +233,9 @@ is preferred.
 - 2026-12-31: Variant A body font changed to Arial and the sender display name
   set to `Mansi` (`mansi@nutrialiment.in`) in the Cloud Run environment. The
   rebuilt `v20261231-arial` image was deployed and its slot-1 dry-run passed.
+- 2026-12-31: WhatsApp secondary CTA changed to “Message me on WhatsApp →”
+  with the prefilled message “Hi Mansi, I'd like to book a free 15-minute
+  consultation.” Image `v20261231-wa-cta` deployed; slot-1 dry-run passed.
 - Deployed and scheduler-triggered `--live` with `LIVE_ENABLED=false`: each
   execution exited 2 with the `REFUSED` message. No Firestore write or Brevo
   call happened.

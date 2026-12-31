@@ -59,8 +59,9 @@ no UTMs; light inline typography and one primary button for Gmail Primary-tab fe
 | C *(inactive)* | `email-mocks/ab-variants/variant-c-personal-note.html` | `Honest thought, {{ contact.FIRSTNAME\|default:"there" }}` | 1 clean `nutrialiment.in` text link |
 
 Variant A is single-column, uses Arial, and contains no images. Its primary CTA
-is a website button; WhatsApp is an inline text link. The configured From and
-Reply-To address is `mansi@nutrialiment.in` with the display name `Mansi`.
+is a clickable website button; WhatsApp is an inline text link labelled
+“Message me on WhatsApp →” with a prefilled consultation message. The configured
+From and Reply-To address is `mansi@nutrialiment.in` with the display name `Mansi`.
 
 When `--variant` and `--template` are omitted, both scripts **always pick Variant A**
 (`--ab-mode default`). Use `--variant b|c` to preview an inactive variant,
@@ -169,7 +170,7 @@ Each run picks a random block of `status=pending` + `consentStatus=Active`
 contacts, atomically sets them `in_batch` with a `batchId` and `experimentId`,
 creates a dedicated Brevo Marketing list + campaign from the approved personal
 Variant A template (`email-mocks/ab-variants/variant-a-personal-reply.html`,
-2,623 bytes; subject “Quick question, …”), sends with `sendNow`, then marks the contacts `sent` with
+2,607 bytes; subject “Quick question, …”), sends with `sendNow`, then marks the contacts `sent` with
 `campaignId` + `sentAt`. A deterministic `marketing_email_batches/{experiment}_{date}_{HHMM}`
 record is created before the Brevo call; a rerun of that experiment/date/slot
 exits without sending. Pre-send failures revert contacts to `pending`; an

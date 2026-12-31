@@ -2051,7 +2051,7 @@ def _personal_email_doc(*, title: str, paragraphs_html: str) -> str:
 
 def build_ab_variant_a() -> str:
     """Variant A (Active) — Personal 1-to-1 note: website-first CTA, quiet WhatsApp link."""
-    wa_link = wa_url("Hi Mansi, I would like to know more about the program.")
+    wa_link = wa_url("Hi Mansi, I'd like to book a free 15-minute consultation.")
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -2080,7 +2080,7 @@ def build_ab_variant_a() -> str:
     </p>
     <p style="margin:0 0 22px 0;font-size:13px;line-height:1.5;color:#6a655c;">{SITE}</p>
 
-    <p style="margin:0 0 24px 0;font-size:14.5px;color:#3a3731;">Or, if you&rsquo;d prefer a personal conversation, <a href="{esc(wa_link)}" style="color:#263c24;text-decoration:underline;font-weight:500;">chat with me on WhatsApp</a> for a free 15-minute consultation.</p>
+    <p style="margin:0 0 24px 0;font-size:14.5px;color:#3a3731;">Prefer to talk it through? <a href="{esc(wa_link)}" style="color:#263c24;text-decoration:underline;font-weight:600;">Message me on WhatsApp &rarr;</a> for a free 15-minute consultation.</p>
 
     <p style="margin:0;">Warmly,<br><strong style="color:#1e261c;font-weight:600;">Mansi</strong><br><span style="color:#5f5b52;font-size:13.5px;">Clinical &amp; Sports Nutritionist<br>NutriAliment</span></p>
 
