@@ -150,10 +150,11 @@ first; do not blindly add everything.
 For the Firestore audience, the default path is `marketing_worker.py` running
 as the `marketing-worker` Cloud Run job. `--live` requires
 `LIVE_ENABLED=true`; all seven triggers are PAUSED and the deployment is not
-yet cleared to send: Brevo blocks Cloud Run's rotating egress, and no paid
-static-egress setup has been approved. Do not resume triggers or set
-`LIVE_ENABLED=true` without explicit approval. Deployment, verification,
-activation, and rollback commands are in `cloud-run/README.md`.
+yet cleared to send. The owner disabled Brevo's unknown-IP block on 2026-12-31
+so the deployed dry-run now passes; the job still has `LIVE_ENABLED=false`.
+Do not resume triggers or set `LIVE_ENABLED=true` without explicit approval.
+Deployment, verification, activation, and rollback commands are in
+`cloud-run/README.md`.
 
 `send_campaign.py` is the guarded one-off Marketing campaign path; it creates
 drafts by default and requires `--confirm-send` for a live send. A manual

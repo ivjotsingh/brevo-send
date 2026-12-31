@@ -79,32 +79,28 @@ Trigger bodies have this shape (slot 1 shown):
    `marketing_email_batches/{experiment}_{date}_{HHmm}` record and exits if it
    already exists, so a duplicate trigger cannot send the same slot twice.
 
-Do not change both gates in the same step. First resolve the Brevo egress
-blocker below and run a manual preflight; enable only after explicit approval.
+Do not change both gates in the same step. Before enabling, test only against
+Ivjot's own address(es), then enable only after explicit approval.
 
-## Brevo egress blocker (unresolved)
+## Brevo egress
 
-Brevo has “block unknown IP addresses” enabled for this account. The deployed
-Cloud Run preflight reaches Firestore successfully but Brevo returns HTTP 401
-because Cloud Run's egress address is not authorized. Cloud Run's default IPv6
-egress is **not static**:
+Brevo's “block unknown IP addresses” setting initially blocked Cloud Run's
+egress with HTTP 401. Cloud Run's default IPv6 egress is **not static**:
 
 - 2026-12-30 executions came from `2600:1900:0:3905::/64`.
 - After that range was allowlisted, the 2026-12-31 preflight came from
   `2600:1900:0:3902::/64`.
 
-Allowlisting one observed `/64` therefore is not a reliable fix. A stable IPv4
-address needs Direct VPC egress with a reserved static external IP and Cloud
-NAT; Cloud NAT has a roughly $36/month hourly charge, and this has **not** been
-created. Turning off Brevo's unknown-IP block or allowing a very broad IPv6
-range would avoid the cost but would weaken the account's API-key protection;
-neither was done.
+Allowlisting one observed `/64` is therefore not a reliable fix, and a stable
+IPv4 address via Direct VPC egress + Cloud NAT would cost roughly $36/month.
+Instead, on 2026-12-31 the account owner **disabled Brevo's unknown-IP
+blocking**. That removed the 401 and the deployed dry-run passed on the next
+attempt.
 
-The zero-extra-cost fallback is to run the worker manually from a host whose IP
-is already in Brevo's authorized-IP list (for example, the Mac where the
-existing local `.env` dry-run passes), not from Cloud Run. The Cloud Scheduler
-triggers must remain paused. Before any manual live run, use a test-only
-allowlist of Ivjot's own addresses — never the wider pending audience.
+This is a deliberate security tradeoff: with the setting off, the Brevo API
+key is the only control protecting Brevo API access. Keep the key in Secret
+Manager, limited to the runtime service account, and consider re-enabling IP
+blocking if static egress is ever funded or the key is shared elsewhere.
 
 ## Verify the deployment
 
@@ -215,7 +211,7 @@ is preferred.
   library plus `openssl` and CA certificates installed. The Firestore JSON is
   mounted read-only from Secret Manager; the Brevo key is a secret env var.
 
-## Verification record (2026-12-30 UTC)
+## Verification record (2026-12-30 and 2026-12-31)
 
 - Local `marketing_worker.py --status`: 18,456 pending + Active.
 - Local slot-1 dry-run: all preflight checks passed.
@@ -227,6 +223,10 @@ is preferred.
 - 2026-12-31 re-run after allowlisting the first observed `/64`: Brevo still
   returned HTTP 401, now from `2600:1900:0:3902::/64`. Firestore still showed
   18,456 pending, 0 in_batch, 0 sent, 0 send_uncertain, and 0 batch records.
+- 2026-12-31 after the owner disabled Brevo's unknown-IP blocking: the deployed
+  slot-1 dry-run passed every preflight check and exited 0. It selected 41
+  contacts in memory but made no Firestore write, Brevo list/campaign, or
+  email send.
 - Deployed and scheduler-triggered `--live` with `LIVE_ENABLED=false`: each
   execution exited 2 with the `REFUSED` message. No Firestore write or Brevo
   call happened.

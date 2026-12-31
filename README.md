@@ -194,12 +194,12 @@ Cloud Run job (`marketing-worker`, `asia-south1`). Seven Cloud Scheduler jobs
 override its args to `--slot N --live` at the times above, in timezone
 `Asia/Kolkata`. They are all **PAUSED**, and the job has `LIVE_ENABLED=false`.
 
-The deployed preflight reaches Firestore but Brevo returns HTTP 401 because
-Brevo's authorized-IP setting blocks Cloud Run's outbound address. Cloud Run's
-default IPv6 egress is not static: the observed `/64` changed from
-`2600:1900:0:3905::/64` on 30 Dec to `2600:1900:0:3902::/64` on 31 Dec, so
-allowlisting one observed range is not a reliable fix. Static egress needs a
-VPC + Cloud NAT and has an ongoing charge, which is not approved. Both gates
-remain closed; the deployment, verification, manual-trigger fallback,
-activation and rollback commands are in
-[cloud-run/README.md](cloud-run/README.md).
+The deployed preflight was initially blocked by Brevo's authorized-IP setting.
+Cloud Run's default IPv6 egress is not static: the observed `/64` changed from
+`2600:1900:0:3905::/64` on 30 Dec to `2600:1900:0:3902::/64` on 31 Dec. Rather
+than add VPC + Cloud NAT (about $36/month), the account owner disabled Brevo's
+unknown-IP blocking on 31 Dec. The deployed dry-run then passed all checks.
+
+Both safety gates remain closed while a test restricted to Ivjot's own
+address(es) is arranged. The deployment, verification, activation and rollback
+commands are in [cloud-run/README.md](cloud-run/README.md).
