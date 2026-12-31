@@ -5,17 +5,19 @@ The audience lives in Firestore (nutrialiment-marketing -> marketing_emails).
 This worker takes a random block of pending contacts for one slot, creates a
 dedicated Brevo Marketing list and campaign, sends it, and records the result
 in Firestore so the same slot / experiment can never be selected again.
+Contacts with status=launch_scheduled and launchSlotKey=slot-1 are pinned to
+the first slot; they join the normal pending picks and are also marked sent.
 
 The default mode is read-only (--dry-run).
 
-Schedule (Asia/Kolkata), 290/day:
-    08:00  41
-    08:30  41
-    09:00  41
-    09:30  41
-    10:00  42
-    10:30  42
-    11:00  42
+Schedule (Asia/Kolkata), 91/day (13 contacts per slot):
+    08:00  13
+    08:30  13
+    09:00  13
+    09:30  13
+    10:00  13
+    10:30  13
+    11:00  13
 
 Examples:
     python3 marketing_worker.py --status
@@ -49,7 +51,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from ab_variants import pick_variant
+from email_variant import ACTIVE_VARIANT
 from send_campaign import (
     CAMPAIGN_NAME_PREFIX,
     api_request as brevo_api_request,
@@ -69,14 +71,17 @@ BATCHES = "marketing_email_batches"
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 SLOTS = [
-    (1, "08:00", 41),
-    (2, "08:30", 41),
-    (3, "09:00", 41),
-    (4, "09:30", 41),
-    (5, "10:00", 42),
-    (6, "10:30", 42),
-    (7, "11:00", 42),
+    (1, "08:00", 13),
+    (2, "08:30", 13),
+    (3, "09:00", 13),
+    (4, "09:30", 13),
+    (5, "10:00", 13),
+    (6, "10:30", 13),
+    (7, "11:00", 13),
 ]
+
+LAUNCH_SLOT = 1
+LAUNCH_SLOT_KEY = "slot-1"
 
 
 # ---------------------------------------------------------------------------
@@ -276,8 +281,8 @@ def choose_sample(token: str, take: int):
     the same chance of being in this slot, without needing a composite index.
     """
     pending = count_pending(token)
-    if pending == 0:
-        return 0, []
+    if take <= 0 or pending == 0:
+        return pending, []
     take = min(take, pending)
     offset = secrets.randbelow(pending - take + 1)
     query = {
@@ -306,6 +311,50 @@ def choose_sample(token: str, take: int):
         if field_string(d, "consentStatus") != "Active":
             raise RuntimeError("Selected a non-Active consent record; refusing to send")
     return pending, docs
+
+
+def choose_launch_docs(token: str, slot: int) -> list[dict]:
+    """Return the pinned first-slot contacts, if any.
+
+    Launch contacts use status=launch_scheduled, so they never enter the
+    regular pending pool. The first slot includes them alongside its random
+    pending picks, and the normal claim/send flow marks them sent so a later
+    slot or day cannot reuse them.
+    """
+    if slot != LAUNCH_SLOT:
+        return []
+    query = {
+        "from": [{"collectionId": EMAILS}],
+        "where": {
+            "fieldFilter": {
+                "field": {"fieldPath": "status"},
+                "op": "EQUAL",
+                "value": fs_string("launch_scheduled"),
+            }
+        },
+        "limit": 100,
+    }
+    result = fs_request(token, "POST", DOCS + ":runQuery", {"structuredQuery": query})
+    docs = [item["document"] for item in result if isinstance(item, dict) and "document" in item]
+    docs = [
+        doc
+        for doc in docs
+        if field_string(doc, "launchSlotKey") == LAUNCH_SLOT_KEY
+    ]
+    if not docs:
+        return []
+    if len({doc["name"] for doc in docs}) != len(docs):
+        raise RuntimeError("Launch cohort contains duplicate document names")
+    for doc in docs:
+        if field_string(doc, "status") != "launch_scheduled":
+            raise RuntimeError(
+                f"Launch contact has unexpected status {field_string(doc, 'status')!r}"
+            )
+        if field_string(doc, "consentStatus") != "Active":
+            raise RuntimeError(
+                "Launch contact is not consentStatus Active; refusing to send"
+            )
+    return docs
 
 
 def batch_doc_name(batch_id: str) -> str:
@@ -379,12 +428,13 @@ def release_contacts(token: str, docs, batch_id: str, reason: str):
     now = now_utc()
     writes = []
     for d in docs:
+        prior_status = field_string(d, "status") or "pending"
         writes.append(
             {
                 "update": {
                     "name": d["name"],
                     "fields": {
-                        "status": fs_string("pending"),
+                        "status": fs_string(prior_status),
                         "batchId": fs_null(),
                         "updatedAt": fs_timestamp(now),
                     },
@@ -489,8 +539,8 @@ def wait_for_list(api_key: str, list_id: int, expected: int) -> dict:
 
 
 def create_and_send_campaign(api_key: str, list_id: int, batch_id: str, count: int):
-    # Approved active template only (Variant A = variant-a-personal-reply.html).
-    variant = pick_variant(mode="default")
+    # Approved active template only (Variant A = variant-a.html).
+    variant = ACTIVE_VARIANT
     template_html = variant.template_path.read_text(encoding="utf-8")
     if "{{ contact.FIRSTNAME" not in template_html or "{{ unsubscribe }}" not in template_html:
         raise RuntimeError(f"Template {variant.template_path} is missing required Brevo tokens")
@@ -538,6 +588,7 @@ def parse_date(value: str | None) -> str:
 def print_status(token: str):
     print("marketing_emails pending + Active:", count_pending(token))
     print("  status=pending:", _aggregate_one(token, "status", "pending"))
+    print("  status=launch_scheduled:", _aggregate_one(token, "status", "launch_scheduled"))
     print("  consentStatus=Active:", _aggregate_one(token, "consentStatus", "Active"))
 
 
@@ -561,7 +612,16 @@ def _aggregate_one(token: str, field: str, value: str) -> int:
     return int(result[0]["result"]["aggregateFields"]["total"]["integerValue"])
 
 
-def preflight_checks(token: str, docs, batch_id: str, date_str: str, slot: int, slot_time: str, count: int):
+def preflight_checks(
+    token: str,
+    docs,
+    batch_id: str,
+    date_str: str,
+    slot: int,
+    slot_time: str,
+    count: int,
+    launch_count: int = 0,
+):
     """Read-only checks that exercise the worker's full configuration path."""
     problems = []
 
@@ -570,8 +630,14 @@ def preflight_checks(token: str, docs, batch_id: str, date_str: str, slot: int, 
         if not condition:
             problems.append(label)
 
-    check("slot plan adds to 290/day", sum(x[2] for x in SLOTS) == 290, str([x[2] for x in SLOTS]))
-    check("selected contact count matches slot", len(docs) == min(count, mw_pending_count(token)),
+    daily_total = sum(x[2] for x in SLOTS)
+    check(
+        f"slot plan is 13 per slot ({daily_total}/day)",
+        [x[2] for x in SLOTS] == [13] * 7,
+        str([x[2] for x in SLOTS]),
+    )
+    expected_selected = launch_count + min(count - launch_count, mw_pending_count(token))
+    check("selected contact count matches slot", len(docs) == expected_selected,
           f"{len(docs)} selected, slot target {count}")
     check("all selected emails are syntactically valid",
           all(is_valid_email(field_string(d, "email")) for d in docs))
@@ -585,7 +651,7 @@ def preflight_checks(token: str, docs, batch_id: str, date_str: str, slot: int, 
           fs_get_optional(token, batch_doc_name(batch_id)) is None, batch_id)
 
     try:
-        variant = pick_variant(mode="default")
+        variant = ACTIVE_VARIANT
         html_text = variant.template_path.read_text(encoding="utf-8")
         check("template exists and has required Brevo tokens",
               "{{ contact.FIRSTNAME" in html_text and "{{ unsubscribe }}" in html_text,
@@ -643,8 +709,8 @@ def preflight_checks(token: str, docs, batch_id: str, date_str: str, slot: int, 
             check("Brevo read-only preflight", False, f"{type(exc).__name__}: {exc}")
 
     print(f"PRE-FLIGHT {'FAILED' if problems else 'PASSED'}: "
-          f"{len(docs)} of {mw_pending_count(token)} pending contacts would be claimed for "
-          f"slot {slot} at {slot_time} IST on {date_str}.")
+          f"{len(docs)} contact(s) selected for slot {slot} at {slot_time} IST on {date_str} "
+          f"(pending pool: {mw_pending_count(token)}).")
     return problems
 
 
@@ -701,10 +767,39 @@ def main() -> int:
         print(f"SKIP: batch {batch_id} already exists (status={status}). Not sending again.")
         return 0
 
-    pending, docs = choose_sample(token, count)
-    print(f"pending before: {pending}; selected: {len(docs)}; random offset was used")
+    launch_docs = choose_launch_docs(token, args.slot)
+    if len(launch_docs) > count:
+        print(
+            f"ERROR: {len(launch_docs)} launch contacts are pinned to slot {args.slot}, "
+            f"but the slot target is {count}.",
+            file=sys.stderr,
+        )
+        return 1
+    if launch_docs:
+        pending, extra = (
+            choose_sample(token, count - len(launch_docs))
+            if count > len(launch_docs)
+            else (count_pending(token), [])
+        )
+        docs = launch_docs + extra
+        print(
+            f"pending before: {pending}; selected: {len(docs)}; "
+            f"{len(launch_docs)} launch contact(s) pinned for slot {args.slot}"
+        )
+    else:
+        pending, docs = choose_sample(token, count)
+        print(f"pending before: {pending}; selected: {len(docs)}; random offset was used")
     if not args.live:
-        problems = preflight_checks(token, docs, batch_id, date_str, args.slot, slot_time, count)
+        problems = preflight_checks(
+            token,
+            docs,
+            batch_id,
+            date_str,
+            args.slot,
+            slot_time,
+            count,
+            launch_count=len(launch_docs),
+        )
         print("DRY RUN: no Firestore write, no Brevo list/campaign, no email sent.")
         return 1 if problems else 0
 
@@ -768,7 +863,7 @@ def main() -> int:
         try:
             if stage in ("claimed", "list_created", "imported", "campaign_created"):
                 release_contacts(token, docs, batch_id, reason)
-                print("Rolled back contacts to pending; batch marked failed_pre_send.")
+                print("Rolled back contacts to their prior status; batch marked failed_pre_send.")
             else:
                 update_batch(
                     token,

@@ -1,0 +1,26 @@
+Hi {{ contact.FIRSTNAME|default:"there" }},
+
+If you could improve just one thing about how you feel every day, what would it be?
+
+Energy · Cravings · Bloating · Weight · Consistency
+
+Sometimes, a few small changes in your daily routine can make a bigger difference than you realise.
+
+I’m Mansi, a Clinical & Sports Nutritionist. I help people build healthier eating habits around their real lifestyle, without restrictive diets.
+
+Curious how it works?
+
+Explore NutriAliment →
+https://nutrialiment.in
+
+Prefer to talk it through? Message me on WhatsApp for a free 20-minute consultation.
+https://wa.me/919953175709?text=Hi%20Mansi%2C%20I%27d%20like%20to%20book%20a%20free%2020-minute%20consultation.
+
+Warmly,
+Mansi
+Clinical & Sports Nutritionist
+NutriAliment
+
+NutriAliment by Mansi · A-346, FF, Vikas Puri, New Delhi 110018, India
+Not relevant right now? Unsubscribe
+{{ unsubscribe }}

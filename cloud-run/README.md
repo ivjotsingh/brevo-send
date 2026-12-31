@@ -2,7 +2,7 @@
 
 The daily worker is deployed as one Cloud Run job with seven Cloud Scheduler
 triggers. This replaces the manual `marketing_worker.py --slot N --live` step;
-it does not change the worker's send logic or the 290/day plan.
+it runs the worker's 91/day plan (13 contacts per slot).
 
 Deployed on 2026-12-30 in `asia-south1` (Mumbai). **The job and all seven
 triggers are currently disabled for live sending** — see [Safety gates](#safety-gates).
@@ -13,7 +13,7 @@ triggers are currently disabled for live sending** — see [Safety gates](#safet
 |---|---|
 | Cloud Run job | `marketing-worker` |
 | Artifact Registry repo | `marketing-worker` (`asia-south1-docker.pkg.dev/nutrialiment-marketing/marketing-worker`) |
-| Current image | `marketing-worker:v20261231-cta-clean` |
+| Current image | `marketing-worker:v20261231-13slot` |
 | Runtime service account | `marketing-worker-runtime@nutrialiment-marketing.iam.gserviceaccount.com` |
 | Firestore service account | `marketing-worker-firestore@nutrialiment-marketing.iam.gserviceaccount.com` |
 | Scheduler service account | `marketing-worker-scheduler@nutrialiment-marketing.iam.gserviceaccount.com` |
@@ -39,7 +39,7 @@ IAM is deliberately narrow:
 
 Each execution mounts the Firestore JSON at `/secrets/firestore.json` and
 injects `BREVO_API_KEY` from Secret Manager. The image itself contains only
-the worker source and Variant A/B/C templates.
+the worker source and the active Variant A HTML template.
 
 ## Schedule
 
@@ -49,13 +49,18 @@ endpoint and overrides only the container args:
 
 | Scheduler job | Cron (Asia/Kolkata) | IST | Contacts | Args override |
 |---|---|---|---:|---|
-| `marketing-worker-slot-1` | `0 8 * * *` | 08:00 | 41 | `--slot 1 --live` |
-| `marketing-worker-slot-2` | `30 8 * * *` | 08:30 | 41 | `--slot 2 --live` |
-| `marketing-worker-slot-3` | `0 9 * * *` | 09:00 | 41 | `--slot 3 --live` |
-| `marketing-worker-slot-4` | `30 9 * * *` | 09:30 | 41 | `--slot 4 --live` |
-| `marketing-worker-slot-5` | `0 10 * * *` | 10:00 | 42 | `--slot 5 --live` |
-| `marketing-worker-slot-6` | `30 10 * * *` | 10:30 | 42 | `--slot 6 --live` |
-| `marketing-worker-slot-7` | `0 11 * * *` | 11:00 | 42 | `--slot 7 --live` |
+| `marketing-worker-slot-1` | `0 8 * * *` | 08:00 | 13 | `--slot 1 --live` |
+| `marketing-worker-slot-2` | `30 8 * * *` | 08:30 | 13 | `--slot 2 --live` |
+| `marketing-worker-slot-3` | `0 9 * * *` | 09:00 | 13 | `--slot 3 --live` |
+| `marketing-worker-slot-4` | `30 9 * * *` | 09:30 | 13 | `--slot 4 --live` |
+| `marketing-worker-slot-5` | `0 10 * * *` | 10:00 | 13 | `--slot 5 --live` |
+| `marketing-worker-slot-6` | `30 10 * * *` | 10:30 | 13 | `--slot 6 --live` |
+| `marketing-worker-slot-7` | `0 11 * * *` | 11:00 | 13 | `--slot 7 --live` |
+
+Slot 1 also includes Firestore contacts with `status=launch_scheduled` and
+`launchSlotKey=slot-1`; currently seven contacts join six random pending picks.
+They are not date-specific. On success the normal `sent` status excludes them
+from all later picks; a pre-send failure restores `launch_scheduled`.
 
 The job's own default args are `--status`. The scheduler override is the only
 thing that supplies `--live`. The endpoint is:
@@ -145,7 +150,7 @@ for i in 1 2 3 4 5 6 7; do
 done
 ```
 
-The next scheduled slot will then send real email to real recipients: 290/day
+The next scheduled slot will then send real email to real recipients: 91/day
 at 08:00, 08:30, 09:00, 09:30, 10:00, 10:30, and 11:00 IST.
 
 For a manual live run after enabling, use
@@ -228,7 +233,7 @@ is preferred.
   contacts in memory but made no Firestore write, Brevo list/campaign, or
   email send.
 - 2026-12-31: Variant A copy updated (website-first CTA, WhatsApp secondary).
-  The A/B/C static QA passed; the image was rebuilt and redeployed and the
+  The Variant A static QA passed; the image was rebuilt and redeployed and the
   deployed slot-1 dry-run passed again.
 - 2026-12-31: Variant A body font changed to Arial and the sender display name
   set to `Mansi` (`mansi@nutrialiment.in`) in the Cloud Run environment. The
@@ -239,8 +244,13 @@ is preferred.
 - 2026-12-31: Removed the standalone URL text below the website button, removed
   the arrow from the WhatsApp link, and changed the consultation offer to 20
   minutes (including the prefilled message). Image `v20261231-cta-clean`
-  deployed; A/B/C static QA and the slot-1 dry-run passed.
+  deployed; Variant A static QA and the slot-1 dry-run passed.
 - Deployed and scheduler-triggered `--live` with `LIVE_ENABLED=false`: each
   execution exited 2 with the `REFUSED` message. No Firestore write or Brevo
   call happened.
+- 2026-12-31: slot plan changed to 13 per slot (91/day) and a first-slot launch
+  cohort added. Firestore has 18,456 pending plus seven `launch_scheduled`
+  contacts. Image `v20261231-13slot` deployed; deployed `--status` showed
+  18,463 Active, and deployed slot-1 `--dry-run` passed with 13 selected
+  (7 pinned + 6 random). Scheduler triggers remain PAUSED and `LIVE_ENABLED=false`.
 - All seven scheduler jobs are PAUSED and the job still has `LIVE_ENABLED=false`.

@@ -8,6 +8,7 @@ nutrialimentFirebase.json
 __pycache__/
 .venv/
 .DS_Store
+*.textClipping
 
 # Local contact data and generated reports may contain PII.
 data/

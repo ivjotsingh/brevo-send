@@ -5,7 +5,6 @@
 !marketing_worker.py
 !send_campaign.py
 !send_test.py
-!ab_variants.py
+!email_variant.py
 !email-mocks/
-!email-mocks/ab-variants/
-!email-mocks/ab-variants/*.html
+!email-mocks/variant-a.html

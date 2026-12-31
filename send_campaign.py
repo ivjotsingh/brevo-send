@@ -1,23 +1,15 @@
 #!/usr/bin/env python3
-"""Create / send the New Year 2027 campaign through Brevo Marketing with A/B/C testing.
-
-By default this script uses the approved Variant A personal template defined in
-ab_variants.py (variant-a-personal-reply.html). You can also pick another
-variant with --variant b|c, opt into rotation with --ab-mode random|hash, or
-pass a custom file with --template.
+"""Create or send the active Variant A campaign through Brevo Marketing.
 
 This script talks to Brevo's *Marketing Campaigns* API (/v3/emailCampaigns).
 It never uses /v3/smtp/email, which is for one-to-one transactional sends.
 
 Safety model — nothing external happens by default:
-    python3 send_campaign.py --list-variants
-        Read-only: inspect all 3 A/B test variants, subjects, and file sizes.
-
     python3 send_campaign.py --dry-run
         Validate and print the exact request summary. No API call that changes
         anything is made.
 
-    python3 send_campaign.py --create-draft --list-id 2 --variant b
+    python3 send_campaign.py --create-draft --list-id 2
         Create a Brevo Marketing campaign draft (does NOT send it). Review it
         in Brevo, check the recipient list, then send from Brevo or with the
         guarded --send-now command below.
@@ -47,11 +39,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from ab_variants import format_variants_table, pick_variant
+from email_variant import ACTIVE_VARIANT
 from send_test import (
     BASE_DIR,
-    DEFAULT_SUBJECT,
-    DEFAULT_TEMPLATE,
     is_placeholder,
     is_valid_email,
     load_env_file,
@@ -59,28 +49,22 @@ from send_test import (
 )
 
 API_ROOT = "https://api.brevo.com/v3"
-CAMPAIGN_NAME_PREFIX = "New Year 2027 · A/B Test"
-CAMPAIGN_TAG = "new-year-2027-note-style-a"
-PREHEADER_FALLBACK = (
-    "A post-holiday note from Mansi: no guilt, no crash diets — just a kinder way back."
-)
+CAMPAIGN_NAME_PREFIX = "New Year 2027 · Variant A"
 
 
 def get_preheader(template_html: str) -> str:
-    """Read the hidden preheader out of the chosen HTML template."""
+    """Read the hidden preheader out of a custom HTML template."""
     match = re.search(
         r'<div[^>]*style="[^"]*display\s*:\s*none[^"]*"[^>]*>(.*?)&nbsp;',
         template_html,
         re.I | re.S,
     )
     if not match:
-        return PREHEADER_FALLBACK
+        return ""
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", match.group(1))).split())
 
 
-def resolve_template(value: str | None) -> Path:
-    if not value:
-        return DEFAULT_TEMPLATE
+def resolve_template(value: str) -> Path:
     path = Path(value).expanduser()
     if not path.is_absolute():
         path = (Path.cwd() / path).resolve()
@@ -189,20 +173,16 @@ def list_lists(api_key: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Create a Brevo Marketing campaign draft (or send a reviewed one) across the 3 A/B test variants.",
+        description="Create a Brevo Marketing campaign draft (or send a reviewed one) using the active Variant A email.",
     )
     parser.add_argument("--dry-run", action="store_true", help="Validate and print the request summary; do not call Brevo.")
     parser.add_argument("--create-draft", action="store_true", help="Create a draft Marketing campaign in Brevo. Does NOT send.")
     parser.add_argument("--send-now", type=int, metavar="CAMPAIGN_ID", help="Send an already-reviewed campaign immediately (requires --confirm-send).")
     parser.add_argument("--confirm-send", action="store_true", help="Explicit confirmation for --send-now (real external send).")
     parser.add_argument("--list-lists", action="store_true", help="Read-only: list Brevo contact lists and subscriber counts.")
-    parser.add_argument("--list-variants", action="store_true", help="Read-only: list the 3 A/B test variants, subjects, and template paths.")
     parser.add_argument("--list-id", type=int, default=None, help="Brevo list ID to target (default: BREVO_LIST_ID in .env).")
-    parser.add_argument("--variant", default=None, help="Pin a specific A/B variant (a, b, c or slug like personal-reply, personal-whatsapp, personal-site).")
-    parser.add_argument("--ab-mode", choices=("default", "random", "hash"), default="default", help="Variant selection when --variant/--template is omitted (default: always Variant A).")
-    parser.add_argument("--ab-key", default=None, help="Key for --ab-mode hash (default: list-<LIST_ID>).")
-    parser.add_argument("--template", default=None, help="Override with a specific HTML file instead of using the 3 A/B variants.")
-    parser.add_argument("--subject", default=None, help="Subject override (default: the selected variant's subject line).")
+    parser.add_argument("--template", default=None, help="Override with a custom HTML file instead of the active Variant A template.")
+    parser.add_argument("--subject", default=None, help="Subject override (default: the active Variant A subject line).")
     parser.add_argument("--name", default=None, help="Campaign name override.")
     args = parser.parse_args()
 
@@ -213,22 +193,14 @@ def main() -> int:
             args.create_draft,
             args.send_now is not None,
             args.list_lists,
-            args.list_variants,
         )
     )
     if action_count > 1:
-        parser.error("Choose only one of --dry-run, --create-draft, --send-now, --list-lists, or --list-variants.")
+        parser.error("Choose only one of --dry-run, --create-draft, --send-now, or --list-lists.")
     if action_count == 0:
         args.dry_run = True
     if args.confirm_send and args.send_now is None:
         parser.error("--confirm-send only makes sense together with --send-now CAMPAIGN_ID.")
-    if args.template and args.variant:
-        parser.error("Use either --variant or --template, not both.")
-
-    if args.list_variants:
-        print(format_variants_table())
-        return 0
-
     api_key, sender_email, sender_name, env_list_id = load_settings()
 
     if args.list_lists:
@@ -259,29 +231,15 @@ def main() -> int:
     if list_id is None and env_list_id.isdigit():
         list_id = int(env_list_id)
 
-    selected_variant = None
     if args.template:
         template_path = resolve_template(args.template)
-        subject = (args.subject or DEFAULT_SUBJECT).strip()
-        campaign_name = (args.name or "New Year 2027 · Custom Template").strip()
-        campaign_tag = CAMPAIGN_TAG
-        preview_override = None
+        subject = (args.subject or ACTIVE_VARIANT.subject).strip()
+        campaign_name = (args.name or f"{CAMPAIGN_NAME_PREFIX} · Custom Template").strip()
     else:
-        hash_key = args.ab_key or (f"list-{list_id}" if list_id is not None else "default")
-        try:
-            selected_variant = pick_variant(
-                variant_id=args.variant,
-                mode=args.ab_mode,
-                key=hash_key if args.ab_mode == "hash" else None,
-            )
-        except ValueError as error:
-            print(f"Config error: {error}", file=sys.stderr)
-            return 2
-        template_path = selected_variant.template_path
-        subject = (args.subject or selected_variant.subject).strip()
-        campaign_name = (args.name or f"{CAMPAIGN_NAME_PREFIX} · {selected_variant.label}").strip()
-        campaign_tag = selected_variant.campaign_tag
-        preview_override = selected_variant.preheader  # empty string suppresses previewText
+        template_path = ACTIVE_VARIANT.template_path
+        subject = (args.subject or ACTIVE_VARIANT.subject).strip()
+        campaign_name = (args.name or f"{CAMPAIGN_NAME_PREFIX} · {ACTIVE_VARIANT.label}").strip()
+    campaign_tag = ACTIVE_VARIANT.campaign_tag
 
     if not subject:
         print("Config error: the subject must not be empty.", file=sys.stderr)
@@ -303,11 +261,7 @@ def main() -> int:
             file=sys.stderr,
         )
 
-    preview_text = (
-        preview_override
-        if selected_variant is not None
-        else get_preheader(template_html)
-    )
+    preview_text = "" if not args.template else get_preheader(template_html)
 
     if args.create_draft:
         if not api_key or is_placeholder(api_key):
@@ -332,8 +286,8 @@ def main() -> int:
         status, body = api_request("POST", "/emailCampaigns", api_key, payload)
         if status in (200, 201) and isinstance(body, dict) and body.get("id"):
             print(f"Created Brevo Marketing campaign draft #{body['id']} (HTTP {status}).")
-            if selected_variant is not None:
-                print(f"Variant: [{selected_variant.id.upper()}] {selected_variant.label}")
+            if not args.template:
+                print(f"Variant: [{ACTIVE_VARIANT.id.upper()}] {ACTIVE_VARIANT.label}")
             print(f"Subject: {subject}")
             print("It has NOT been sent. Review it in Brevo → Campaigns, then send.")
             return 0
@@ -343,9 +297,8 @@ def main() -> int:
     # DRY RUN — print only, do not mutate anything.
     print("DRY RUN — no Brevo campaign was created and no email was sent.")
     print("Action: POST /v3/emailCampaigns (create draft, not send)")
-    if selected_variant is not None:
-        selection = "pinned" if args.variant else f"mode={args.ab_mode}"
-        print(f"Variant: [{selected_variant.id.upper()}] {selected_variant.label} ({selection})")
+    if not args.template:
+        print(f"Variant: [{ACTIVE_VARIANT.id.upper()}] {ACTIVE_VARIANT.label}")
     print(f"Template: {template_path}")
     print(f"Sender: {sender_name} <{sender_email}>")
     print(f"Subject: {subject}")

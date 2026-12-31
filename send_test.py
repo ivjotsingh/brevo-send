@@ -4,22 +4,20 @@
 Phase 0 only: this is a one-off test to yourself. Do not use this endpoint
 for the bulk marketing campaign.
 
-By default this script uses the approved Variant A personal template defined in
-ab_variants.py (variant-a-personal-reply.html). You can also pick another
-variant with --variant b|c, opt into rotation with --ab-mode random|hash, or
-pass a custom file with --template. The small amount of Brevo Template
-Language in it (contact.FIRSTNAME and unsubscribe) is rendered locally for this
+By default this script uses the active Variant A template defined in
+email_variant.py. Pass --plain-text for its text/plain companion, or --template
+to preview another file. The small amount of Brevo Template Language in it
+(contact.FIRSTNAME and unsubscribe) is rendered locally for this
 single-recipient transactional test only. Keep the real Brevo tokens in the
 source template for marketing campaigns.
 
 Usage:
-    python3 send_test.py --list-variants
     python3 send_test.py --dry-run
     python3 send_test.py --dry-run --first-name Rahul
-    python3 send_test.py --dry-run --variant b
+    python3 send_test.py --plain-text --dry-run
     python3 send_test.py
     python3 send_test.py --to someone@example.com
-    python3 send_test.py --template email-mocks/note-variants/style-a-warm-letter.html
+    python3 send_test.py --template /path/to/custom.html
 """
 
 from __future__ import annotations
@@ -36,13 +34,14 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ab_variants import format_variants_table, pick_variant
+from email_variant import ACTIVE_VARIANT
 
 BASE_DIR = Path(__file__).resolve().parent
 ENDPOINT = "https://api.brevo.com/v3/smtp/email"
 DEFAULT_RECIPIENT = "ivjot.dev@gmail.com"
-DEFAULT_TEMPLATE = BASE_DIR / "email-mocks" / "note-variants" / "style-a-warm-letter.html"
-DEFAULT_SUBJECT = "Let's skip 'new year, new you' this year."
+DEFAULT_TEMPLATE = ACTIVE_VARIANT.template_path
+PLAIN_TEXT_TEMPLATE = ACTIVE_VARIANT.plain_text_path
+DEFAULT_SUBJECT = ACTIVE_VARIANT.subject
 TEST_UNSUBSCRIBE_URL = (
     "mailto:nutrialimentbymansi@gmail.com"
     "?subject=Unsubscribe%20from%20NutriAliment%20emails"
@@ -127,31 +126,38 @@ def is_placeholder(value: str) -> bool:
 
 
 def read_template(template_path: Path = DEFAULT_TEMPLATE) -> str:
-    """Read the chosen HTML template; default is the approved Style A email."""
+    """Read the chosen HTML or plain-text template; default is the Style A email."""
     try:
         return template_path.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise SystemExit(f"Missing template: {template_path}")
 
 
-def render_template(template: str, first_name: str, recipient: str) -> str:
+def render_template(
+    template: str,
+    first_name: str,
+    recipient: str,
+    *,
+    escape_html: bool = True,
+) -> str:
     """Render the merge tags needed for a single-recipient transactional test.
 
     Brevo's marketing campaigns resolve contact.FIRSTNAME and {{ unsubscribe }}
     themselves. This local test send cannot, so replace only those two tokens
     here. The original template files are never modified.
     """
-    escaped_name = html.escape(first_name)
+    safe_name = html.escape(first_name) if escape_html else first_name
+    safe_recipient = html.escape(recipient) if escape_html else recipient
     rendered = re.sub(
         r"\{\{\s*contact\.FIRSTNAME(?:\|[^}]*)?\s*\}\}",
-        lambda _match: escaped_name,
+        lambda _match: safe_name,
         template,
     )
     rendered = re.sub(r"\{\{\s*unsubscribe\s*\}\}", TEST_UNSUBSCRIBE_URL, rendered)
 
     # Backwards-compatible placeholders from the original setup-test template.
-    rendered = rendered.replace("{{first_name}}", escaped_name)
-    rendered = rendered.replace("{{recipient_email}}", html.escape(recipient))
+    rendered = rendered.replace("{{first_name}}", safe_name)
+    rendered = rendered.replace("{{recipient_email}}", safe_recipient)
     rendered = rendered.replace(
         "{{test_time}}", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     )
@@ -199,20 +205,28 @@ def build_payload(
     template_path: Path = DEFAULT_TEMPLATE,
     subject: str = DEFAULT_SUBJECT,
     variant_tag: str = "note-style-a",
+    plain_text_only: bool = False,
 ) -> tuple[dict, str]:
-    html_body = render_template(read_template(template_path), first_name, recipient)
     rendered_subject = render_subject(subject, first_name)
-    text_body = html_to_text(html_body)
 
     payload = {
         "sender": {"name": sender_name, "email": sender_email},
         "to": [{"email": recipient}],
         "subject": rendered_subject,
-        "htmlContent": html_body,
-        "textContent": text_body,
         "replyTo": {"name": sender_name, "email": sender_email},
         "tags": ["new-year-2027", variant_tag, "single-recipient-test"],
     }
+    if plain_text_only:
+        payload["textContent"] = render_template(
+            read_template(template_path),
+            first_name,
+            recipient,
+            escape_html=False,
+        )
+    else:
+        html_body = render_template(read_template(template_path), first_name, recipient)
+        payload["htmlContent"] = html_body
+        payload["textContent"] = html_to_text(html_body)
     return payload, rendered_subject
 
 
@@ -229,30 +243,19 @@ def main() -> int:
         help="Recipient first name for the greeting.",
     )
     parser.add_argument(
-        "--variant",
-        default=None,
-        help="Pin a specific A/B variant (a, b, c or slug like personal-reply, personal-whatsapp, personal-site).",
-    )
-    parser.add_argument(
-        "--ab-mode",
-        choices=("default", "random", "hash"),
-        default="default",
-        help="Variant selection when --variant/--template is omitted (default: always Variant A).",
-    )
-    parser.add_argument(
-        "--list-variants",
-        action="store_true",
-        help="Read-only: list the 3 A/B test variants, subjects, and template paths.",
-    )
-    parser.add_argument(
         "--template",
         default=None,
-        help="Override with a specific HTML file instead of using the 3 A/B variants.",
+        help="Override with a custom HTML file instead of the active Variant A template.",
+    )
+    parser.add_argument(
+        "--plain-text",
+        action="store_true",
+        help="Send the plain-text-only Variant A copy: textContent only, with no htmlContent.",
     )
     parser.add_argument(
         "--subject",
         default=None,
-        help="Subject override (default: the selected variant's subject line).",
+        help="Subject override (default: the active Variant A subject line).",
     )
     parser.add_argument(
         "--dry-run",
@@ -261,11 +264,8 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    if args.list_variants:
-        print(format_variants_table())
-        return 0
-    if args.template and args.variant:
-        parser.error("Use either --variant or --template, not both.")
+    if args.plain_text and args.template:
+        parser.error("Use --plain-text by itself to keep the copy and subject matched to Variant A.")
 
     load_env_file(BASE_DIR / ".env")
 
@@ -279,7 +279,7 @@ def main() -> int:
         or "there"
     ).strip()
 
-    selected_variant = None
+    plain_text_only = bool(args.plain_text)
     if args.template:
         template_path = Path(args.template).expanduser()
         if not template_path.is_absolute():
@@ -289,18 +289,13 @@ def main() -> int:
         subject = (args.subject or DEFAULT_SUBJECT).strip()
         variant_tag = "custom-template"
     else:
-        try:
-            selected_variant = pick_variant(
-                variant_id=args.variant,
-                mode=args.ab_mode,
-                key=recipient if args.ab_mode == "hash" else None,
-            )
-        except ValueError as error:
-            print(f"Config error: {error}", file=sys.stderr)
-            return 2
-        template_path = selected_variant.template_path
-        subject = (args.subject or selected_variant.subject).strip()
-        variant_tag = selected_variant.campaign_tag
+        template_path = PLAIN_TEXT_TEMPLATE if plain_text_only else ACTIVE_VARIANT.template_path
+        subject = (args.subject or ACTIVE_VARIANT.subject).strip()
+        variant_tag = (
+            f"{ACTIVE_VARIANT.campaign_tag}-plain-text"
+            if plain_text_only
+            else ACTIVE_VARIANT.campaign_tag
+        )
 
     errors: list[str] = []
     if not sender_email or is_placeholder(sender_email) or not is_valid_email(sender_email):
@@ -334,6 +329,7 @@ def main() -> int:
         template_path=template_path,
         subject=subject,
         variant_tag=variant_tag,
+        plain_text_only=plain_text_only,
     )
 
     if args.dry_run:
@@ -341,12 +337,16 @@ def main() -> int:
         print(f"Endpoint: {ENDPOINT}")
         print(f"From: {sender_name} <{sender_email}>")
         print(f"To: {recipient_name} <{recipient}>")
-        if selected_variant is not None:
-            print(f"Variant: [{selected_variant.id.upper()}] {selected_variant.label} (mode={args.ab_mode if not args.variant else 'pinned'})")
+        if not args.template:
+            print(f"Variant: [{ACTIVE_VARIANT.id.upper()}] {ACTIVE_VARIANT.label}")
         print(f"Subject: {subject}")
         print(f"Template: {template_path}")
         print(f"Tags: {', '.join(payload['tags'])}")
-        print(f"HTML: {len(payload['htmlContent']):,} characters")
+        if plain_text_only:
+            print("Body: text/plain only (htmlContent omitted)")
+            print(f"Text: {len(payload['textContent']):,} characters")
+        else:
+            print(f"HTML: {len(payload['htmlContent']):,} characters")
         key_status = "configured" if api_key and not is_placeholder(api_key) else "not configured"
         print(f"API key: {key_status}")
         print("Payload:")
@@ -372,7 +372,9 @@ def main() -> int:
         method="POST",
     )
 
-    variant_note = f" (variant {selected_variant.id.upper()}: {selected_variant.slug})" if selected_variant else ""
+    variant_note = "" if args.template else f" (variant {ACTIVE_VARIANT.id.upper()}: {ACTIVE_VARIANT.slug})"
+    if plain_text_only:
+        variant_note += " — text/plain only"
     print(f"Sending test to {recipient}{variant_note}...")
     try:
         with urllib.request.urlopen(request, timeout=30, context=make_ssl_context()) as response:

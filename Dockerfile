@@ -13,8 +13,8 @@ WORKDIR /app
 RUN groupadd --gid 10001 marketing \
     && useradd --uid 10001 --gid 10001 --create-home marketing
 
-COPY --chown=10001:10001 marketing_worker.py send_campaign.py send_test.py ab_variants.py ./
-COPY --chown=10001:10001 email-mocks/ab-variants/ ./email-mocks/ab-variants/
+COPY --chown=10001:10001 marketing_worker.py send_campaign.py send_test.py email_variant.py ./
+COPY --chown=10001:10001 email-mocks/ ./email-mocks/
 
 USER marketing
 
