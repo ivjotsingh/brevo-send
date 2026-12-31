@@ -13,7 +13,7 @@ triggers are currently disabled for live sending** — see [Safety gates](#safet
 |---|---|
 | Cloud Run job | `marketing-worker` |
 | Artifact Registry repo | `marketing-worker` (`asia-south1-docker.pkg.dev/nutrialiment-marketing/marketing-worker`) |
-| Current image | `marketing-worker:v20261230-2326` |
+| Current image | `marketing-worker:v20261231-site-first` |
 | Runtime service account | `marketing-worker-runtime@nutrialiment-marketing.iam.gserviceaccount.com` |
 | Firestore service account | `marketing-worker-firestore@nutrialiment-marketing.iam.gserviceaccount.com` |
 | Scheduler service account | `marketing-worker-scheduler@nutrialiment-marketing.iam.gserviceaccount.com` |
@@ -227,6 +227,9 @@ is preferred.
   slot-1 dry-run passed every preflight check and exited 0. It selected 41
   contacts in memory but made no Firestore write, Brevo list/campaign, or
   email send.
+- 2026-12-31: Variant A copy updated (website-first CTA, WhatsApp secondary).
+  The A/B/C static QA passed; the image was rebuilt and redeployed and the
+  deployed slot-1 dry-run passed again.
 - Deployed and scheduler-triggered `--live` with `LIVE_ENABLED=false`: each
   execution exited 2 with the `REFUSED` message. No Firestore write or Brevo
   call happened.

@@ -50,11 +50,11 @@ The script uses only the Python standard library. It prints the Brevo response a
 
 `send_test.py` and `send_campaign.py` now default to **Variant A** (the approved
 minimal, personal 1-to-1 template — no tables, no images, no `<style>` blocks,
-no buttons, no UTMs; light inline typography only for Gmail Primary-tab feel):
+no UTMs; light inline typography and one primary button for Gmail Primary-tab feel):
 
 | Variant | File | Subject | Links (excl. unsubscribe) |
 |---|---|---|---|
-| **A (active default)** | `email-mocks/ab-variants/variant-a-personal-reply.html` | `Quick question, {{ contact.FIRSTNAME\|default:"there" }}` | **2 plain text links** — pre-filled WhatsApp + `nutrialiment.in` (no UTMs) |
+| **A (active default)** | `email-mocks/ab-variants/variant-a-personal-reply.html` | `Quick question, {{ contact.FIRSTNAME\|default:"there" }}` | **2 content links** — primary `Explore NutriAliment` button, secondary WhatsApp text link (no UTMs) |
 | B *(inactive)* | `email-mocks/ab-variants/variant-b-personal-whatsapp.html` | `Thought of you this week` | 1 plain WhatsApp text link |
 | C *(inactive)* | `email-mocks/ab-variants/variant-c-personal-note.html` | `Honest thought, {{ contact.FIRSTNAME\|default:"there" }}` | 1 clean `nutrialiment.in` text link |
 
@@ -165,7 +165,7 @@ Each run picks a random block of `status=pending` + `consentStatus=Active`
 contacts, atomically sets them `in_batch` with a `batchId` and `experimentId`,
 creates a dedicated Brevo Marketing list + campaign from the approved personal
 Variant A template (`email-mocks/ab-variants/variant-a-personal-reply.html`,
-2,880 bytes; subject “Quick question, …”), sends with `sendNow`, then marks the contacts `sent` with
+2,674 bytes; subject “Quick question, …”), sends with `sendNow`, then marks the contacts `sent` with
 `campaignId` + `sentAt`. A deterministic `marketing_email_batches/{experiment}_{date}_{HHMM}`
 record is created before the Brevo call; a rerun of that experiment/date/slot
 exits without sending. Pre-send failures revert contacts to `pending`; an

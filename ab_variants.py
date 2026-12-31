@@ -42,7 +42,7 @@ AB_VARIANTS: tuple[EmailVariant, ...] = (
     EmailVariant(
         id="a",
         slug="personal-reply",
-        label="A · Personal Note (Active — Reply + WhatsApp + Site)",
+        label="A · Personal Note (Active — Website first + WhatsApp)",
         template_path=AB_DIR / "variant-a-personal-reply.html",
         subject='Quick question, {{ contact.FIRSTNAME|default:"there" }}',
         preheader="",

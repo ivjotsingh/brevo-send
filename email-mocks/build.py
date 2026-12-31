@@ -2050,7 +2050,7 @@ def _personal_email_doc(*, title: str, paragraphs_html: str) -> str:
 
 
 def build_ab_variant_a() -> str:
-    """Variant A (Active) — Personal 1-to-1 note: crisp single CTA button + quiet site link."""
+    """Variant A (Active) — Personal 1-to-1 note: website-first CTA, quiet WhatsApp link."""
     wa_link = wa_url("Hi Mansi, I would like to know more about the program.")
     return f"""<!doctype html>
 <html lang="en">
@@ -2063,24 +2063,26 @@ def build_ab_variant_a() -> str:
   <div style="max-width:560px;padding:18px 16px 24px;">
     <p style="margin:0 0 16px 0;">Hi {NOTE_GREETING},</p>
 
-    <p style="margin:0 0 14px 0;">Quick question &mdash; if you could quietly fix just <em>one</em> thing about how you feel day to day right now, which one would you pick?</p>
+    <p style="margin:0 0 14px 0;">If you could improve just <em>one</em> thing about how you feel every day, what would it be?</p>
 
     <p style="margin:0 0 16px 0;padding-left:14px;border-left:2px solid #c9c2b2;color:#3d3a34;font-size:14.5px;line-height:1.6;">
-      energy &nbsp;&middot;&nbsp; cravings &nbsp;&middot;&nbsp; bloating &nbsp;&middot;&nbsp; weight &nbsp;&middot;&nbsp; consistency
+      <strong>Energy &nbsp;&middot;&nbsp; Cravings &nbsp;&middot;&nbsp; Bloating &nbsp;&middot;&nbsp; Weight &nbsp;&middot;&nbsp; Consistency</strong>
     </p>
 
-    <p style="margin:0 0 16px 0;">Most people who write to me aren&rsquo;t lacking willpower at all. Usually one small thing in their routine is quietly throwing everything off &mdash; and it&rsquo;s rarely the paratha or the diet chart.</p>
+    <p style="margin:0 0 16px 0;">Sometimes, a few small changes in your daily routine can make a bigger difference than you realise.</p>
 
-    <p style="margin:0 0 18px 0;">Want to know what&rsquo;s actually holding you back &mdash; and how my personalised program fits around your real food and routine? Start with a quick, free 15-minute chat:</p>
+    <p style="margin:0 0 16px 0;">I&rsquo;m Mansi, a Clinical &amp; Sports Nutritionist. I help people build healthier eating habits around their real lifestyle, without restrictive diets.</p>
+
+    <p style="margin:0 0 18px 0;">Curious how it works?</p>
 
     <p style="margin:0 0 8px 0;">
-      <a href="{esc(wa_link)}" style="display:inline-block;padding:12px 24px;background-color:#263c24;color:#ffffff;font-size:14.5px;font-weight:600;line-height:1.25;letter-spacing:0.1px;text-decoration:none;border-radius:6px;">Chat with me on WhatsApp &rarr;</a>
+      <a href="{SITE}" style="display:inline-block;padding:12px 24px;background-color:#263c24;color:#ffffff;font-size:14.5px;font-weight:600;line-height:1.25;letter-spacing:0.1px;text-decoration:none;border-radius:6px;">Explore NutriAliment &rarr;</a>
     </p>
-    <p style="margin:0 0 18px 0;font-size:12.5px;line-height:1.5;color:#6a655c;">I read and reply myself &middot; Free, zero pressure</p>
+    <p style="margin:0 0 22px 0;font-size:13px;line-height:1.5;color:#6a655c;">{SITE}</p>
 
-    <p style="margin:0 0 24px 0;font-size:14.5px;color:#3a3731;">Want to see how the program works first? <a href="{SITE}/" style="color:#263c24;text-decoration:underline;font-weight:500;">Explore nutrialiment.in &rarr;</a><br><span style="font-size:13px;color:#6a655c;">(Or just reply to this email with your one word.)</span></p>
+    <p style="margin:0 0 24px 0;font-size:14.5px;color:#3a3731;">Or, if you&rsquo;d prefer a personal conversation, <a href="{esc(wa_link)}" style="color:#263c24;text-decoration:underline;font-weight:500;">chat with me on WhatsApp</a> for a free 15-minute consultation.</p>
 
-    <p style="margin:0;">Warmly,<br><strong style="color:#1e261c;font-weight:600;">Mansi</strong><br><span style="color:#5f5b52;font-size:13.5px;">Clinical &amp; Sports Nutritionist &middot; NutriAliment by Mansi</span></p>
+    <p style="margin:0;">Warmly,<br><strong style="color:#1e261c;font-weight:600;">Mansi</strong><br><span style="color:#5f5b52;font-size:13.5px;">Clinical &amp; Sports Nutritionist<br>NutriAliment</span></p>
 
     <p style="margin:28px 0 0 0;padding-top:12px;border-top:1px solid #e6e2da;font-size:12px;line-height:1.55;color:#767268;">
       NutriAliment by Mansi &middot; {ADDRESS}<br>
