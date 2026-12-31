@@ -3,7 +3,7 @@
 Working guide for AI and coding agents in this repository. Read this before
 changing, committing, sending, or deploying anything.
 
-Last reviewed: **2026-12-26** (Asia/Kolkata). Re-check mutable facts (branch
+Last reviewed: **2026-12-30** (Asia/Kolkata). Re-check mutable facts (branch
 tips, credentials, hosting) before relying on them.
 
 ## What this repository is
@@ -18,12 +18,14 @@ website repository and not the client CRM.
   generator, QA checker, preview screenshots, and a visual gallery.
 - `contacts.xlsx` is a tracked one-row starter template. Do not fill it with
   real contact data.
-- The planned 30k marketing send, contact database, worker, and dashboard do
-  not exist yet. Do not imply that they do.
+- The Firestore-backed marketing worker exists (`marketing_worker.py`) and is
+  deployed as a Cloud Run job with seven paused Cloud Scheduler triggers. It
+  covers about 18,456 Active consent contacts, not the planned 30k. Its
+  dashboard/webhook pieces do not exist yet. Do not imply they do.
 
-There is **no application server, CI/CD workflow, or automated deployment**
-configured for this repository. Pushing to GitHub does not publish a site or
-send an email.
+The only deployment is the `marketing-worker` Cloud Run job in
+`cloud-run/README.md`. There is no application server, GitHub Actions workflow,
+or CI deployment. Pushing to GitHub does not publish a site or send an email.
 
 ## Get the latest code first
 
@@ -143,10 +145,19 @@ first; do not blindly add everything.
 - Do not use Gmail as the sender address. Use a sender/domain verified in
   Brevo, as described in `README.md`.
 
-### Marketing campaign deployment is currently manual
+### Marketing campaign deployment
 
-There is no bulk-send script and no deploy workflow in this repository.
-Marketing sends are created in the Brevo UI:
+For the Firestore audience, the default path is `marketing_worker.py` running
+as the `marketing-worker` Cloud Run job. `--live` requires
+`LIVE_ENABLED=true`; all seven triggers are PAUSED and the deployment is not
+yet cleared to send: Brevo blocks Cloud Run's rotating egress, and no paid
+static-egress setup has been approved. Do not resume triggers or set
+`LIVE_ENABLED=true` without explicit approval. Deployment, verification,
+activation, and rollback commands are in `cloud-run/README.md`.
+
+`send_campaign.py` is the guarded one-off Marketing campaign path; it creates
+drafts by default and requires `--confirm-send` for a live send. A manual
+Brevo UI campaign is still possible:
 
 1. Choose an approved design from `email-mocks/`.
 2. Copy that HTML into a new Brevo **Marketing** campaign's HTML editor.
@@ -163,8 +174,10 @@ the marketing rules.
 
 ### Hosting and related repositories
 
-- This repo has no hosting configuration: no `.github/workflows`, Dockerfile,
-  Vercel/Netlify/Cloudflare config, or systemd unit.
+- This repo’s only cloud deployment is the `marketing-worker` Cloud Run job plus
+  its Cloud Scheduler triggers (see `cloud-run/README.md`). There are no
+  `.github/workflows`, Vercel/Netlify/Cloudflare config, or systemd unit. A
+  GitHub push does not deploy or send anything.
 - The live site's source is the separate repository at
   `/Users/mansi/Desktop/nutrialiment` (remote
   `https://github.com/ivjotsingh/nutrialiment.git`). Its README says it is

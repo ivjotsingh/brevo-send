@@ -1,6 +1,7 @@
 .env
 firestore.json
 nutrialimentFirebase.json
+.deploy-tools/
 *.db
 *.sqlite
 *.sqlite3

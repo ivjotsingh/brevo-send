@@ -24,9 +24,11 @@ Examples:
     python3 marketing_worker.py --slot 1 --date 2026-12-31 --live
 
 Live mode sends real email to real people. Only run it with an explicit
-go-ahead. Firestore credentials come from NUTRIALIMENT_FIREBASE_CREDENTIALS,
-from firestore.json in this repo, or from the marketing service-account JSON
-in ~/Downloads. The Brevo key/sender come from .env / the environment.
+go-ahead. It additionally requires the deployment kill-switch
+LIVE_ENABLED=true, so a scheduler or typo cannot send by itself. Firestore
+credentials come from NUTRIALIMENT_FIREBASE_CREDENTIALS, from firestore.json
+in this repo, or from the marketing service-account JSON in ~/Downloads. The
+Brevo key/sender come from .env / the environment.
 """
 
 from __future__ import annotations
@@ -213,6 +215,15 @@ def now_utc() -> str:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace(
         "+00:00", "Z"
     )
+
+
+def live_enabled() -> bool:
+    """Global kill-switch for real sends.
+
+    --live alone is not enough: the process must also be explicitly switched
+    on with LIVE_ENABLED=true. Read-only modes are never gated by this.
+    """
+    return os.environ.get("LIVE_ENABLED", "").strip().lower() == "true"
 
 
 def pending_filter() -> dict:
@@ -659,6 +670,16 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    if args.dry_run and args.live:
+        parser.error("choose either --dry-run or --live")
+    if args.live and not live_enabled():
+        print(
+            "REFUSED: --live requires LIVE_ENABLED=true (global kill-switch). "
+            "No Firestore write, no Brevo call, no email sent.",
+            file=sys.stderr,
+        )
+        return 2
+
     load_settings()
     token = firestore_token()
 
@@ -668,8 +689,6 @@ def main() -> int:
 
     if args.slot is None:
         parser.error("--slot is required unless --status is used")
-    if args.dry_run and args.live:
-        parser.error("choose either --dry-run or --live")
 
     _, slot_time, count = slot_for_number(args.slot)
     date_str = parse_date(args.date)

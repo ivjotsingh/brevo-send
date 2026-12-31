@@ -1,0 +1,11 @@
+# Allowlist: only the runtime source below is sent to Docker / Cloud Build.
+# This keeps .env, service-account JSON, local tools and audience files out.
+**
+!Dockerfile
+!marketing_worker.py
+!send_campaign.py
+!send_test.py
+!ab_variants.py
+!email-mocks/
+!email-mocks/ab-variants/
+!email-mocks/ab-variants/*.html

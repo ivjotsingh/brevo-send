@@ -143,7 +143,7 @@ still valid; just pick one source of truth and test the merge tokens with a seed
 - Is the 30k send marketing content or transactional notifications?
 - Is there a deadline? At 300/day, 30k takes 100 days of perfect sends — plan for 110–120.
 
-## Firestore marketing automation (built; not scheduled yet)
+## Firestore marketing automation (Cloud Run; triggers paused)
 
 `marketing_worker.py` drives the cleaned audience in the `nutrialiment-marketing`
 Firestore project, collection `marketing_emails` (18,456 Inactive, non-suspicious
@@ -174,9 +174,13 @@ uncertain result after `sendNow` is left as `send_uncertain` for manual review.
 ```bash
 python3 -B marketing_worker.py --status             # read-only counts
 python3 -B marketing_worker.py --slot 1 --dry-run   # full preflight, no writes, no send
-python3 -B marketing_worker.py --slot 1 --live      # REAL send to 41 contacts
-python3 -B marketing_worker.py --slot 1 --date 2026-12-31 --live
+LIVE_ENABLED=true python3 -B marketing_worker.py --slot 1 --live  # REAL send to 41 contacts
+LIVE_ENABLED=true python3 -B marketing_worker.py --slot 1 --date 2026-12-31 --live
 ```
+
+`--live` is additionally gated by `LIVE_ENABLED=true` (a global kill-switch).
+With it unset, `--live` exits with code 2 before touching Firestore or Brevo;
+`--status` and `--dry-run` keep working.
 
 Firestore credentials come from `NUTRIALIMENT_FIREBASE_CREDENTIALS`, a local
 `firestore.json`, or the downloaded `nutrialiment-marketing-...json`. Shared
@@ -185,7 +189,17 @@ plan, random selection, email syntax, `firstName`, consent, template tokens,
 Brevo key, verified sender, authenticated domain and list folder. It performs
 **no Firestore writes, no list/campaign creation, and no email send**.
 
-The worker is ready, but the seven daily triggers are not yet scheduled. A
-server-side scheduler (Cloud Scheduler + Cloud Run job, or another always-on
-host) still needs permission to call `marketing_worker.py --slot N --live` at
-the times above. Until then a laptop must run it at each slot.
+The worker is containerized (`Dockerfile`) and deployed to Google Cloud as one
+Cloud Run job (`marketing-worker`, `asia-south1`). Seven Cloud Scheduler jobs
+override its args to `--slot N --live` at the times above, in timezone
+`Asia/Kolkata`. They are all **PAUSED**, and the job has `LIVE_ENABLED=false`.
+
+The deployed preflight reaches Firestore but Brevo returns HTTP 401 because
+Brevo's authorized-IP setting blocks Cloud Run's outbound address. Cloud Run's
+default IPv6 egress is not static: the observed `/64` changed from
+`2600:1900:0:3905::/64` on 30 Dec to `2600:1900:0:3902::/64` on 31 Dec, so
+allowlisting one observed range is not a reliable fix. Static egress needs a
+VPC + Cloud NAT and has an ongoing charge, which is not approved. Both gates
+remain closed; the deployment, verification, manual-trigger fallback,
+activation and rollback commands are in
+[cloud-run/README.md](cloud-run/README.md).
